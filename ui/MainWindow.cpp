@@ -6,16 +6,21 @@
 #include "ui/UnitConverterWidget.hpp"
 #include <QButtonGroup>
 #include <QClipboard>
+#include <QCloseEvent>
 #include <QEvent>
 #include <QFont>
 #include <QGridLayout>
 #include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QKeyEvent>
+#include <QKeySequence>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
+#include <QMessageBox>
 #include <QPushButton>
+#include <QSettings>
+#include <QShortcut>
 #include <QSizePolicy>
 #include <QSplitter>
 #include <QStackedWidget>
@@ -25,12 +30,13 @@
 #include <QVBoxLayout>
 #include <QWidget>
 #include <algorithm>
+#include <cstddef>
 #include <exception>
 #include <utility>
 #include <vector>
 
 MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
-    setWindowTitle("ProCalc v0.9.0");
+    setWindowTitle("ProCalc v1.0.0");
     resize(1080, 720);
     setMinimumSize(860, 580);
 
@@ -48,47 +54,30 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     auto* modeGroup = new QButtonGroup(this);
     modeGroup->setExclusive(true);
 
-    auto* sciModeBtn = makeButton("Scientific", "modeTab");
-    sciModeBtn->setCheckable(true);
-    sciModeBtn->setChecked(true);
-    sciModeBtn->setFixedWidth(92);
-
-    auto* progModeBtn = makeButton("Programmer", "modeTab");
-    progModeBtn->setCheckable(true);
-    progModeBtn->setFixedWidth(92);
-
-    auto* matrixModeBtn = makeButton("Matrix", "modeTab");
-    matrixModeBtn->setCheckable(true);
-    matrixModeBtn->setFixedWidth(92);
-
-    auto* complexModeBtn = makeButton("Complex", "modeTab");
-    complexModeBtn->setCheckable(true);
-    complexModeBtn->setFixedWidth(92);
-
-    auto* graphModeBtn = makeButton("Graph", "modeTab");
-    graphModeBtn->setCheckable(true);
-    graphModeBtn->setFixedWidth(92);
-
-    auto* unitsModeBtn = makeButton("Units", "modeTab");
-    unitsModeBtn->setCheckable(true);
-    unitsModeBtn->setFixedWidth(92);
-
-    modeGroup->addButton(sciModeBtn);
-    modeGroup->addButton(progModeBtn);
-    modeGroup->addButton(matrixModeBtn);
-    modeGroup->addButton(complexModeBtn);
-    modeGroup->addButton(graphModeBtn);
-    modeGroup->addButton(unitsModeBtn);
+    const char* modeNames[6] = {"Scientific", "Programmer", "Matrix", "Complex", "Graph", "Units"};
+    const char* shortcutKeys[6] = {"Ctrl+1", "Ctrl+2", "Ctrl+3", "Ctrl+4", "Ctrl+5", "Ctrl+6"};
 
     modeBar->addWidget(appTitle);
     modeBar->addSpacing(12);
-    modeBar->addWidget(sciModeBtn);
-    modeBar->addWidget(progModeBtn);
-    modeBar->addWidget(matrixModeBtn);
-    modeBar->addWidget(complexModeBtn);
-    modeBar->addWidget(graphModeBtn);
-    modeBar->addWidget(unitsModeBtn);
+
+    for (int i = 0; i < 6; ++i) {
+        auto* btn = makeButton(modeNames[i], "modeTab");
+        btn->setCheckable(true);
+        btn->setChecked(i == 0);
+        btn->setFixedWidth(92);
+        btn->setToolTip(QString("%1 (%2)").arg(modeNames[i], shortcutKeys[i]));
+        modeGroup->addButton(btn);
+        modeBar->addWidget(btn);
+        modeButtons_[static_cast<std::size_t>(i)] = btn;
+    }
+
+    auto* aboutBtn = makeButton("About", "util");
+    aboutBtn->setFixedWidth(68);
+    aboutBtn->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Preferred);
+    aboutBtn->setToolTip("About ProCalc (F1)");
+
     modeBar->addStretch(1);
+    modeBar->addWidget(aboutBtn);
 
     modeStack_ = new QStackedWidget(central);
 
@@ -253,29 +242,19 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
 
     setCentralWidget(central);
 
-    connect(sciModeBtn, &QPushButton::clicked, this, [this]() {
-        modeStack_->setCurrentIndex(0);
-        input_->setFocus();
-    });
-    connect(progModeBtn, &QPushButton::clicked, this, [this]() {
-        modeStack_->setCurrentIndex(1);
-        programmerWidget_->focusInput();
-    });
-    connect(matrixModeBtn, &QPushButton::clicked, this, [this]() {
-        modeStack_->setCurrentIndex(2);
-    });
-    connect(complexModeBtn, &QPushButton::clicked, this, [this]() {
-        modeStack_->setCurrentIndex(3);
-        complexWidget_->focusInput();
-    });
-    connect(graphModeBtn, &QPushButton::clicked, this, [this]() {
-        modeStack_->setCurrentIndex(4);
-        graphWidget_->focusInput();
-    });
-    connect(unitsModeBtn, &QPushButton::clicked, this, [this]() {
-        modeStack_->setCurrentIndex(5);
-        unitConverterWidget_->focusInput();
-    });
+    for (int i = 0; i < 6; ++i) {
+        connect(modeButtons_[static_cast<std::size_t>(i)], &QPushButton::clicked, this, [this, i]() {
+            switchMode(i);
+        });
+        auto* shortcut = new QShortcut(QKeySequence(QLatin1String(shortcutKeys[i])), this);
+        connect(shortcut, &QShortcut::activated, this, [this, i]() {
+            switchMode(i);
+        });
+    }
+
+    auto* aboutShortcut = new QShortcut(QKeySequence(Qt::Key_F1), this);
+    connect(aboutShortcut, &QShortcut::activated, this, &MainWindow::showAboutDialog);
+    connect(aboutBtn, &QPushButton::clicked, this, &MainWindow::showAboutDialog);
 
     connect(input_, &QLineEdit::returnPressed, this, &MainWindow::onCalculate);
     connect(modeButton_, &QPushButton::toggled, this, [this](bool isRad) {
@@ -293,7 +272,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
 
     applyTheme();
     updateAnsButton();
-    input_->setFocus();
+    loadSettings();
 }
 
 bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
@@ -326,6 +305,75 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
         }
     }
     return QMainWindow::eventFilter(watched, event);
+}
+
+void MainWindow::closeEvent(QCloseEvent* event) {
+    saveSettings();
+    QMainWindow::closeEvent(event);
+}
+
+void MainWindow::switchMode(int index) {
+    if (index < 0 || index >= static_cast<int>(modeButtons_.size())) {
+        return;
+    }
+    modeButtons_[static_cast<std::size_t>(index)]->setChecked(true);
+    modeStack_->setCurrentIndex(index);
+    switch (index) {
+        case 0:
+            input_->setFocus();
+            break;
+        case 1:
+            programmerWidget_->focusInput();
+            break;
+        case 2:
+            break;
+        case 3:
+            complexWidget_->focusInput();
+            break;
+        case 4:
+            graphWidget_->focusInput();
+            break;
+        case 5:
+            unitConverterWidget_->focusInput();
+            break;
+        default:
+            break;
+    }
+}
+
+void MainWindow::loadSettings() {
+    QSettings settings;
+    const QByteArray geometry = settings.value("window/geometry").toByteArray();
+    if (!geometry.isEmpty()) {
+        restoreGeometry(geometry);
+    }
+    const bool isRad = settings.value("scientific/angleRad", false).toBool();
+    modeButton_->setChecked(isRad);
+    const int lastMode = std::clamp(settings.value("window/lastMode", 0).toInt(), 0, 5);
+    switchMode(lastMode);
+}
+
+void MainWindow::saveSettings() {
+    QSettings settings;
+    settings.setValue("window/geometry", saveGeometry());
+    settings.setValue("window/lastMode", modeStack_->currentIndex());
+    settings.setValue("scientific/angleRad", modeButton_->isChecked());
+}
+
+void MainWindow::showAboutDialog() {
+    QMessageBox::about(
+        this,
+        "About ProCalc",
+        "<h3>ProCalc v1.0.0</h3>"
+        "<p>Cross-platform C++20 and Qt6 engineering calculator with six integrated modes.</p>"
+        "<p><b>Keyboard Shortcuts:</b><br>"
+        "Ctrl+1: Scientific<br>"
+        "Ctrl+2: Programmer<br>"
+        "Ctrl+3: Matrix<br>"
+        "Ctrl+4: Complex<br>"
+        "Ctrl+5: Graph<br>"
+        "Ctrl+6: Units<br>"
+        "F1: About</p>");
 }
 
 void MainWindow::onCalculate() {
@@ -505,11 +553,15 @@ QPushButton* MainWindow::makeButton(const QString& label, const QString& role) {
 
 void MainWindow::applyTheme() {
     setStyleSheet(R"(
-        QMainWindow, QWidget {
+        QMainWindow, QWidget, QDialog, QMessageBox {
             background-color: #14171f;
             color: #e2e8f0;
             font-family: "Segoe UI", "Inter", sans-serif;
             font-size: 13px;
+        }
+        QMessageBox QLabel {
+            background: transparent;
+            color: #e2e8f0;
         }
         #appTitle {
             color: #f8fafc;

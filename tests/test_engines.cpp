@@ -1,9 +1,13 @@
 #include "core/ComplexEngine.hpp"
 #include "core/Engine.hpp"
 #include "core/MatrixEngine.hpp"
+#include "core/ProgrammerEngine.hpp"
 #include "core/UnitConverter.hpp"
+#include <cctype>
 #include <cmath>
 #include <complex>
+#include <cstddef>
+#include <cstdint>
 #include <cstdlib>
 #include <exception>
 #include <functional>
@@ -34,6 +38,40 @@ void expectEqualStr(const std::string& actual, const std::string& expected, cons
     if (actual != expected) {
         throw std::runtime_error(label + " (expected '" + expected + "', got '" + actual + "')");
     }
+}
+
+void expectEqualU64(std::uint64_t actual, std::uint64_t expected, const std::string& label) {
+    if (actual != expected) {
+        throw std::runtime_error(
+            label + " (expected " + std::to_string(expected) + ", got " + std::to_string(actual) + ")");
+    }
+}
+
+std::string normalizeFormatted(const std::string& input, const std::string& prefix, bool stripLeadingZeros) {
+    std::string out;
+    out.reserve(input.size());
+    for (char ch : input) {
+        if (ch == ' ' || ch == ',' || ch == '_' || ch == '\'') {
+            continue;
+        }
+        out.push_back(static_cast<char>(std::toupper(static_cast<unsigned char>(ch))));
+    }
+    std::string upperPrefix;
+    for (char ch : prefix) {
+        upperPrefix.push_back(static_cast<char>(std::toupper(static_cast<unsigned char>(ch))));
+    }
+    if (!upperPrefix.empty() && out.size() >= upperPrefix.size() &&
+        out.compare(0, upperPrefix.size(), upperPrefix) == 0) {
+        out.erase(0, upperPrefix.size());
+    }
+    if (stripLeadingZeros && out.size() > 1) {
+        const std::size_t firstNonZero = out.find_first_not_of('0');
+        if (firstNonZero == std::string::npos) {
+            return "0";
+        }
+        out.erase(0, firstNonZero);
+    }
+    return out;
 }
 
 void expectComplexNear(const procalc::Complex& actual,
@@ -106,6 +144,76 @@ void testScientificEngine() {
     engine.clearVariables();
     expectTrue(engine.variables().empty(), "clearVariables empties map");
     expectThrows([&]() { engine.evaluate("1 / 0"); }, "division by zero");
+}
+
+void testProgrammerEngine() {
+    procalc::ProgrammerEngine pe;
+    expectTrue(pe.base() == procalc::NumberBase::Dec, "default base Dec");
+    expectTrue(pe.wordSize() == procalc::WordSize::Bit64, "default wordSize Bit64");
+    expectTrue(pe.isSigned(), "default signed true");
+    expectEqualU64(pe.lastResult(), 0ULL, "default lastResult 0");
+
+    expectEqualU64(procalc::ProgrammerEngine::maskFor(procalc::WordSize::Bit64), 0xFFFFFFFFFFFFFFFFULL, "maskFor 64");
+    expectEqualU64(procalc::ProgrammerEngine::maskFor(procalc::WordSize::Bit32), 0xFFFFFFFFULL, "maskFor 32");
+    expectEqualU64(procalc::ProgrammerEngine::maskFor(procalc::WordSize::Bit16), 0xFFFFULL, "maskFor 16");
+    expectEqualU64(procalc::ProgrammerEngine::maskFor(procalc::WordSize::Bit8), 0xFFULL, "maskFor 8");
+    expectEqualU64(pe.mask(), 0xFFFFFFFFFFFFFFFFULL, "mask 64");
+
+    expectEqualU64(pe.evaluate("2 + 3 * 4"), 14ULL, "precedence");
+    expectEqualU64(pe.evaluate("(2 + 3) * 4"), 20ULL, "parentheses");
+    expectEqualU64(pe.lastResult(), 20ULL, "lastResult updated");
+
+    expectEqualU64(pe.evaluate("12 & 10"), 8ULL, "bitwise AND");
+    expectEqualU64(pe.evaluate("12 | 10"), 14ULL, "bitwise OR");
+    expectEqualU64(pe.evaluate("12 ^ 10"), 6ULL, "bitwise XOR");
+    expectEqualU64(pe.evaluate("1 << 4"), 16ULL, "left shift");
+    expectEqualU64(pe.evaluate("32 >> 2"), 8ULL, "right shift");
+
+    pe.setLastResult(0ULL);
+    pe.toggleBit(0);
+    expectEqualU64(pe.lastResult(), 1ULL, "toggleBit 0 on");
+    pe.toggleBit(3);
+    expectEqualU64(pe.lastResult(), 9ULL, "toggleBit 3 on");
+    pe.toggleBit(0);
+    expectEqualU64(pe.lastResult(), 8ULL, "toggleBit 0 off");
+
+    pe.setWordSize(procalc::WordSize::Bit8);
+    expectTrue(pe.wordSize() == procalc::WordSize::Bit8, "wordSize getter Bit8");
+    expectEqualU64(pe.mask(), 0xFFULL, "mask 8");
+    expectEqualU64(pe.evaluate("255 + 1"), 0ULL, "8-bit overflow wrap");
+    expectEqualU64(pe.evaluate("0 - 1"), 0xFFULL, "8-bit underflow wrap");
+    expectEqualU64(pe.evaluate("~0"), 0xFFULL, "8-bit bitwise NOT");
+
+    pe.setSigned(true);
+    expectTrue(pe.isSigned(), "isSigned true");
+    expectEqualStr(pe.format(0xFFULL, procalc::NumberBase::Dec), "-1", "signed 8-bit dec");
+    pe.setSigned(false);
+    expectTrue(!pe.isSigned(), "isSigned false");
+    expectEqualStr(pe.format(0xFFULL, procalc::NumberBase::Dec), "255", "unsigned 8-bit dec");
+
+    pe.setWordSize(procalc::WordSize::Bit64);
+    expectEqualStr(normalizeFormatted(pe.format(255ULL, procalc::NumberBase::Hex), "0x", true), "FF", "format hex");
+    expectEqualStr(normalizeFormatted(pe.format(255ULL, procalc::NumberBase::Oct), "0o", true), "377", "format oct");
+    expectEqualStr(normalizeFormatted(pe.format(10ULL, procalc::NumberBase::Bin), "0b", true), "1010", "format bin");
+    expectEqualStr(normalizeFormatted(pe.formatGrouped(0xABCDULL, procalc::NumberBase::Hex), "0x", true),
+                   "ABCD",
+                   "formatGrouped hex");
+    expectEqualStr(normalizeFormatted(pe.formatGrouped(1234567ULL, procalc::NumberBase::Dec), "", false),
+                   "1234567",
+                   "formatGrouped dec");
+
+    pe.setBase(procalc::NumberBase::Hex);
+    expectTrue(pe.base() == procalc::NumberBase::Hex, "base getter Hex");
+    expectEqualU64(pe.evaluate("FF + 1"), 256ULL, "hex eval");
+
+    pe.setBase(procalc::NumberBase::Oct);
+    expectEqualU64(pe.evaluate("10 + 7"), 15ULL, "oct eval");
+
+    pe.setBase(procalc::NumberBase::Bin);
+    expectEqualU64(pe.evaluate("1010 + 1"), 11ULL, "bin eval");
+
+    pe.setBase(procalc::NumberBase::Dec);
+    expectThrows([&]() { pe.evaluate("10 / 0"); }, "programmer div by zero");
 }
 
 void testMatrixEngine() {
@@ -269,6 +377,7 @@ void testUnitConverter() {
 
 int main() {
     runTest("Scientific Engine", testScientificEngine);
+    runTest("Programmer Engine", testProgrammerEngine);
     runTest("Matrix Engine", testMatrixEngine);
     runTest("Complex Engine", testComplexEngine);
     runTest("Unit Converter", testUnitConverter);

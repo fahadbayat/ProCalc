@@ -1,6 +1,7 @@
 #pragma once
 #include <QMainWindow>
 #include <QStringList>
+#include <array>
 #include "core/Engine.hpp"
 
 class ComplexWidget;
@@ -8,6 +9,7 @@ class GraphWidget;
 class MatrixWidget;
 class ProgrammerWidget;
 class UnitConverterWidget;
+class QCloseEvent;
 class QEvent;
 class QLabel;
 class QLineEdit;
@@ -24,6 +26,7 @@ public:
 
 protected:
     bool eventFilter(QObject* watched, QEvent* event) override;
+    void closeEvent(QCloseEvent* event) override;
 
 private slots:
     void onCalculate();
@@ -36,9 +39,13 @@ private slots:
     void onToggleSign();
     void onClearHistory();
     void onClearVariables();
+    void showAboutDialog();
 
 private:
     void applyTheme();
+    void switchMode(int index);
+    void loadSettings();
+    void saveSettings();
     void insertText(const QString& text);
     void wrapOrInsertFunction(const QString& funcName);
     void refreshVariables();
@@ -48,6 +55,7 @@ private:
     QPushButton* makeButton(const QString& label, const QString& role);
 
     QStackedWidget* modeStack_ = nullptr;
+    std::array<QPushButton*, 6> modeButtons_{};
     ProgrammerWidget* programmerWidget_ = nullptr;
     MatrixWidget* matrixWidget_ = nullptr;
     ComplexWidget* complexWidget_ = nullptr;
