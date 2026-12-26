@@ -3,12 +3,14 @@
 #include <QStringList>
 #include "core/Engine.hpp"
 
+class ProgrammerWidget;
 class QEvent;
 class QLabel;
 class QLineEdit;
 class QListWidget;
 class QListWidgetItem;
 class QPushButton;
+class QStackedWidget;
 
 class MainWindow : public QMainWindow {
     Q_OBJECT
@@ -40,6 +42,9 @@ private:
     void updateAnsButton();
 
     QPushButton* makeButton(const QString& label, const QString& role);
+
+    QStackedWidget* modeStack_ = nullptr;
+    ProgrammerWidget* programmerWidget_ = nullptr;
 
     QLineEdit* input_ = nullptr;
     QLabel* exprPreview_ = nullptr;

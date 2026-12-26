@@ -1,4 +1,6 @@
 #include "MainWindow.hpp"
+#include "ui/ProgrammerWidget.hpp"
+#include <QButtonGroup>
 #include <QClipboard>
 #include <QEvent>
 #include <QFont>
@@ -12,6 +14,7 @@
 #include <QPushButton>
 #include <QSizePolicy>
 #include <QSplitter>
+#include <QStackedWidget>
 #include <QStyle>
 #include <QTabWidget>
 #include <QTimer>
@@ -23,18 +26,47 @@
 #include <vector>
 
 MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
-    setWindowTitle("ProCalc v0.3.0");
-    resize(820, 560);
-    setMinimumSize(680, 480);
+    setWindowTitle("ProCalc v0.4.0");
+    resize(880, 620);
+    setMinimumSize(720, 520);
 
     auto* central = new QWidget(this);
-    auto* rootLayout = new QHBoxLayout(central);
-    rootLayout->setContentsMargins(14, 14, 14, 14);
+    auto* outerLayout = new QVBoxLayout(central);
+    outerLayout->setContentsMargins(14, 10, 14, 14);
+    outerLayout->setSpacing(10);
 
-    auto* splitter = new QSplitter(Qt::Horizontal, central);
-    rootLayout->addWidget(splitter);
+    auto* modeBar = new QHBoxLayout();
+    modeBar->setSpacing(6);
 
-    auto* calcPanel = new QWidget(splitter);
+    auto* appTitle = new QLabel("ProCalc", central);
+    appTitle->setObjectName("appTitle");
+
+    auto* modeGroup = new QButtonGroup(this);
+    modeGroup->setExclusive(true);
+
+    auto* sciModeBtn = makeButton("Scientific", "modeTab");
+    sciModeBtn->setCheckable(true);
+    sciModeBtn->setChecked(true);
+    sciModeBtn->setFixedWidth(116);
+
+    auto* progModeBtn = makeButton("Programmer", "modeTab");
+    progModeBtn->setCheckable(true);
+    progModeBtn->setFixedWidth(116);
+
+    modeGroup->addButton(sciModeBtn);
+    modeGroup->addButton(progModeBtn);
+
+    modeBar->addWidget(appTitle);
+    modeBar->addSpacing(12);
+    modeBar->addWidget(sciModeBtn);
+    modeBar->addWidget(progModeBtn);
+    modeBar->addStretch(1);
+
+    modeStack_ = new QStackedWidget(central);
+
+    auto* sciPage = new QSplitter(Qt::Horizontal, modeStack_);
+
+    auto* calcPanel = new QWidget(sciPage);
     calcPanel->setMinimumWidth(420);
     auto* calcLayout = new QVBoxLayout(calcPanel);
     calcLayout->setContentsMargins(0, 0, 10, 0);
@@ -108,7 +140,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
         for (int c = 0; c < 5; ++c) {
             const KeySpec& spec = keys[r][c];
             auto* btn = makeButton(spec.label, spec.role);
-            btn->setMinimumHeight(r < 4 ? 36 : 42);
+            btn->setMinimumHeight(r < 4 ? 34 : 40);
             grid->addWidget(btn, r, c);
 
             const QString label = QString::fromLatin1(spec.label);
@@ -140,7 +172,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     calcLayout->addWidget(displayCard);
     calcLayout->addLayout(grid, 1);
 
-    auto* sidePanel = new QWidget(splitter);
+    auto* sidePanel = new QWidget(sciPage);
     sidePanel->setMinimumWidth(220);
     auto* sideLayout = new QVBoxLayout(sidePanel);
     sideLayout->setContentsMargins(6, 0, 0, 0);
@@ -169,13 +201,30 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     tabs->addTab(varsTab, "Variables");
     sideLayout->addWidget(tabs);
 
-    splitter->addWidget(calcPanel);
-    splitter->addWidget(sidePanel);
-    splitter->setStretchFactor(0, 3);
-    splitter->setStretchFactor(1, 2);
-    splitter->setSizes({500, 280});
+    sciPage->addWidget(calcPanel);
+    sciPage->addWidget(sidePanel);
+    sciPage->setStretchFactor(0, 3);
+    sciPage->setStretchFactor(1, 2);
+    sciPage->setSizes({540, 260});
+
+    programmerWidget_ = new ProgrammerWidget(modeStack_);
+
+    modeStack_->addWidget(sciPage);
+    modeStack_->addWidget(programmerWidget_);
+
+    outerLayout->addLayout(modeBar);
+    outerLayout->addWidget(modeStack_, 1);
 
     setCentralWidget(central);
+
+    connect(sciModeBtn, &QPushButton::clicked, this, [this]() {
+        modeStack_->setCurrentIndex(0);
+        input_->setFocus();
+    });
+    connect(progModeBtn, &QPushButton::clicked, this, [this]() {
+        modeStack_->setCurrentIndex(1);
+        programmerWidget_->focusInput();
+    });
 
     connect(input_, &QLineEdit::returnPressed, this, &MainWindow::onCalculate);
     connect(modeButton_, &QPushButton::toggled, this, [this](bool isRad) {
@@ -411,7 +460,20 @@ void MainWindow::applyTheme() {
             font-family: "Segoe UI", "Inter", sans-serif;
             font-size: 13px;
         }
-        #displayCard {
+        #appTitle {
+            color: #f8fafc;
+            font-size: 16px;
+            font-weight: 700;
+            background: transparent;
+        }
+        #panelTitle {
+            color: #cbd5e1;
+            font-size: 13px;
+            font-weight: 600;
+            padding: 4px 2px;
+            background: transparent;
+        }
+        #displayCard, #baseCard {
             background-color: #1b202b;
             border: 1px solid #2b3242;
             border-radius: 10px;
@@ -424,24 +486,41 @@ void MainWindow::applyTheme() {
         }
         #resultLabel {
             color: #f8fafc;
-            font-size: 26px;
+            font-size: 24px;
             font-weight: 700;
-            min-height: 36px;
+            min-height: 34px;
             background: transparent;
         }
         #resultLabel[error="true"] {
             color: #f87171;
-            font-size: 16px;
+            font-size: 15px;
             font-weight: 600;
+        }
+        #baseValue {
+            color: #94a3b8;
+            font-family: "Cascadia Mono", "Consolas", monospace;
+            font-size: 12px;
+            background: transparent;
+            padding: 2px 4px;
+        }
+        #baseValue[active="true"] {
+            color: #f8fafc;
+            font-weight: 700;
+        }
+        #bitGroupLabel {
+            color: #64748b;
+            font-family: "Cascadia Mono", "Consolas", monospace;
+            font-size: 10px;
+            background: transparent;
         }
         #exprInput {
             background-color: #11151d;
             color: #f8fafc;
             border: 1px solid #323a4d;
             border-radius: 8px;
-            padding: 10px 12px;
+            padding: 8px 12px;
             font-family: "Cascadia Mono", "Consolas", monospace;
-            font-size: 15px;
+            font-size: 14px;
         }
         #exprInput:focus {
             border-color: #3b82f6;
@@ -449,13 +528,81 @@ void MainWindow::applyTheme() {
         QPushButton {
             border-radius: 8px;
             border: 1px solid transparent;
-            padding: 6px 10px;
+            padding: 5px 10px;
             font-weight: 600;
+        }
+        QPushButton:disabled {
+            background-color: #181c26;
+            color: #475569;
+            border-color: #202634;
+        }
+        QPushButton[role="modeTab"] {
+            background-color: #1b202b;
+            color: #94a3b8;
+            border-color: #2b3242;
+            font-size: 12px;
+            min-height: 30px;
+        }
+        QPushButton[role="modeTab"]:hover {
+            background-color: #262e3e;
+            color: #f1f5f9;
+        }
+        QPushButton[role="modeTab"]:checked {
+            background-color: #3b82f6;
+            border-color: #3b82f6;
+            color: #ffffff;
+        }
+        QPushButton[role="subTab"] {
+            background-color: #1b202b;
+            color: #94a3b8;
+            border-color: #2b3242;
+            font-size: 11px;
+            min-height: 28px;
+            padding: 4px 10px;
+        }
+        QPushButton[role="subTab"]:checked {
+            background-color: #26354d;
+            border-color: #3b82f6;
+            color: #f8fafc;
+        }
+        QPushButton[role="baseTag"] {
+            background-color: #14171f;
+            color: #94a3b8;
+            border-color: #2a3140;
+            font-size: 11px;
+            padding: 3px 6px;
+        }
+        QPushButton[role="baseTag"]:checked {
+            background-color: #3b82f6;
+            border-color: #3b82f6;
+            color: #ffffff;
+        }
+        QPushButton[role="bit"] {
+            background-color: #11151d;
+            color: #94a3b8;
+            border-color: #2b3242;
+            border-radius: 4px;
+            padding: 2px;
+            font-family: "Cascadia Mono", "Consolas", monospace;
+            font-size: 12px;
+        }
+        QPushButton[role="bit"]:hover {
+            border-color: #3b82f6;
+        }
+        QPushButton[role="bit"]:checked {
+            background-color: #2563eb;
+            border-color: #3b82f6;
+            color: #ffffff;
+        }
+        QPushButton[role="bit"]:disabled {
+            background-color: #14171f;
+            color: #334155;
+            border-color: #1d222e;
         }
         QPushButton[role="num"] {
             background-color: #252b38;
             color: #f1f5f9;
-            font-size: 15px;
+            font-size: 14px;
         }
         QPushButton[role="num"]:hover {
             background-color: #323a4c;
@@ -475,7 +622,7 @@ void MainWindow::applyTheme() {
         QPushButton[role="op"] {
             background-color: #26354d;
             color: #93c5fd;
-            font-size: 14px;
+            font-size: 12px;
         }
         QPushButton[role="op"]:hover {
             background-color: #314563;
@@ -483,7 +630,7 @@ void MainWindow::applyTheme() {
         QPushButton[role="clear"] {
             background-color: #382329;
             color: #fca5a5;
-            font-size: 13px;
+            font-size: 12px;
         }
         QPushButton[role="clear"]:hover {
             background-color: #4a2e36;
@@ -504,7 +651,7 @@ void MainWindow::applyTheme() {
             color: #cbd5e1;
             border-color: #2b3242;
             font-size: 12px;
-            min-height: 30px;
+            min-height: 28px;
         }
         QPushButton[role="util"]:hover {
             background-color: #272e3d;
