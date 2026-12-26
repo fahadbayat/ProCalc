@@ -1,5 +1,5 @@
 #ifndef MyAppVersion
-  #define MyAppVersion "1.0.2"
+  #define MyAppVersion "1.0.3"
 #endif
 
 [Setup]
@@ -29,6 +29,13 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 
 [Files]
 Source: "..\dist\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+[Registry]
+Root: HKCU; Subkey: "Software\ProCalc"; Flags: dontcreatekey uninsdeletekey
+
+[UninstallDelete]
+Type: filesandordirs; Name: "{userappdata}\ProCalc"
+Type: dirifempty; Name: "{app}"
 
 [Icons]
 Name: "{group}\ProCalc"; Filename: "{app}\procalc.exe"

@@ -364,7 +364,7 @@ void MainWindow::showAboutDialog() {
     QMessageBox::about(
         this,
         "About ProCalc",
-        "<h3>ProCalc&nbsp;&nbsp;&nbsp;v1.0.2</h3>"
+        "<h3>ProCalc&nbsp;&nbsp;&nbsp;v1.0.3</h3>"
         "<p>Cross-platform C++20 and Qt6 engineering calculator with six integrated modes.</p>"
         "<p><b>Keyboard Shortcuts:</b><br>"
         "Ctrl+1: Scientific<br>"
