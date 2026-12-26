@@ -4,6 +4,7 @@
 #include "core/Engine.hpp"
 
 class ComplexWidget;
+class GraphWidget;
 class MatrixWidget;
 class ProgrammerWidget;
 class QEvent;
@@ -49,6 +50,7 @@ private:
     ProgrammerWidget* programmerWidget_ = nullptr;
     MatrixWidget* matrixWidget_ = nullptr;
     ComplexWidget* complexWidget_ = nullptr;
+    GraphWidget* graphWidget_ = nullptr;
 
     QLineEdit* input_ = nullptr;
     QLabel* exprPreview_ = nullptr;

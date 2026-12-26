@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(procalc VERSION 0.6.0 LANGUAGES CXX)
+project(procalc VERSION 0.7.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -24,6 +24,8 @@ add_executable(procalc
     ui/MatrixWidget.hpp
     ui/ComplexWidget.cpp
     ui/ComplexWidget.hpp
+    ui/GraphWidget.cpp
+    ui/GraphWidget.hpp
     ui/main.cpp
 )
 

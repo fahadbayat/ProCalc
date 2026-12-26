@@ -1,5 +1,6 @@
 #include "MainWindow.hpp"
 #include "ui/ComplexWidget.hpp"
+#include "ui/GraphWidget.hpp"
 #include "ui/MatrixWidget.hpp"
 #include "ui/ProgrammerWidget.hpp"
 #include <QButtonGroup>
@@ -28,9 +29,9 @@
 #include <vector>
 
 MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
-    setWindowTitle("ProCalc v0.6.0");
-    resize(980, 680);
-    setMinimumSize(780, 560);
+    setWindowTitle("ProCalc v0.7.0");
+    resize(1020, 700);
+    setMinimumSize(820, 580);
 
     auto* central = new QWidget(this);
     auto* outerLayout = new QVBoxLayout(central);
@@ -49,24 +50,29 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     auto* sciModeBtn = makeButton("Scientific", "modeTab");
     sciModeBtn->setCheckable(true);
     sciModeBtn->setChecked(true);
-    sciModeBtn->setFixedWidth(104);
+    sciModeBtn->setFixedWidth(98);
 
     auto* progModeBtn = makeButton("Programmer", "modeTab");
     progModeBtn->setCheckable(true);
-    progModeBtn->setFixedWidth(104);
+    progModeBtn->setFixedWidth(98);
 
     auto* matrixModeBtn = makeButton("Matrix", "modeTab");
     matrixModeBtn->setCheckable(true);
-    matrixModeBtn->setFixedWidth(104);
+    matrixModeBtn->setFixedWidth(98);
 
     auto* complexModeBtn = makeButton("Complex", "modeTab");
     complexModeBtn->setCheckable(true);
-    complexModeBtn->setFixedWidth(104);
+    complexModeBtn->setFixedWidth(98);
+
+    auto* graphModeBtn = makeButton("Graph", "modeTab");
+    graphModeBtn->setCheckable(true);
+    graphModeBtn->setFixedWidth(98);
 
     modeGroup->addButton(sciModeBtn);
     modeGroup->addButton(progModeBtn);
     modeGroup->addButton(matrixModeBtn);
     modeGroup->addButton(complexModeBtn);
+    modeGroup->addButton(graphModeBtn);
 
     modeBar->addWidget(appTitle);
     modeBar->addSpacing(12);
@@ -74,6 +80,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     modeBar->addWidget(progModeBtn);
     modeBar->addWidget(matrixModeBtn);
     modeBar->addWidget(complexModeBtn);
+    modeBar->addWidget(graphModeBtn);
     modeBar->addStretch(1);
 
     modeStack_ = new QStackedWidget(central);
@@ -219,16 +226,18 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     sciPage->addWidget(sidePanel);
     sciPage->setStretchFactor(0, 3);
     sciPage->setStretchFactor(1, 2);
-    sciPage->setSizes({640, 260});
+    sciPage->setSizes({680, 280});
 
     programmerWidget_ = new ProgrammerWidget(modeStack_);
     matrixWidget_ = new MatrixWidget(modeStack_);
     complexWidget_ = new ComplexWidget(modeStack_);
+    graphWidget_ = new GraphWidget(modeStack_);
 
     modeStack_->addWidget(sciPage);
     modeStack_->addWidget(programmerWidget_);
     modeStack_->addWidget(matrixWidget_);
     modeStack_->addWidget(complexWidget_);
+    modeStack_->addWidget(graphWidget_);
 
     outerLayout->addLayout(modeBar);
     outerLayout->addWidget(modeStack_, 1);
@@ -249,6 +258,10 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     connect(complexModeBtn, &QPushButton::clicked, this, [this]() {
         modeStack_->setCurrentIndex(3);
         complexWidget_->focusInput();
+    });
+    connect(graphModeBtn, &QPushButton::clicked, this, [this]() {
+        modeStack_->setCurrentIndex(4);
+        graphWidget_->focusInput();
     });
 
     connect(input_, &QLineEdit::returnPressed, this, &MainWindow::onCalculate);
@@ -509,6 +522,17 @@ void MainWindow::applyTheme() {
             min-height: 18px;
             background: transparent;
         }
+        #cursorLabel {
+            color: #93c5fd;
+            font-family: "Cascadia Mono", "Consolas", monospace;
+            font-size: 12px;
+            background: transparent;
+        }
+        #errorHint {
+            color: #f87171;
+            font-size: 11px;
+            background: transparent;
+        }
         #resultLabel {
             color: #f8fafc;
             font-size: 24px;
@@ -543,11 +567,29 @@ void MainWindow::applyTheme() {
             color: #f8fafc;
             border: 1px solid #323a4d;
             border-radius: 8px;
-            padding: 8px 12px;
+            padding: 6px 10px;
             font-family: "Cascadia Mono", "Consolas", monospace;
-            font-size: 14px;
+            font-size: 13px;
         }
         #exprInput:focus {
+            border-color: #3b82f6;
+        }
+        QCheckBox {
+            color: #e2e8f0;
+            spacing: 6px;
+            background: transparent;
+            font-weight: 600;
+            font-size: 12px;
+        }
+        QCheckBox::indicator {
+            width: 14px;
+            height: 14px;
+            border-radius: 3px;
+            border: 1px solid #475569;
+            background-color: #11151d;
+        }
+        QCheckBox::indicator:checked {
+            background-color: #3b82f6;
             border-color: #3b82f6;
         }
         QSpinBox {
