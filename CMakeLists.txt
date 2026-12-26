@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(procalc VERSION 0.4.0 LANGUAGES CXX)
+project(procalc VERSION 0.5.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -12,10 +12,14 @@ add_executable(procalc
     core/Engine.hpp
     core/ProgrammerEngine.cpp
     core/ProgrammerEngine.hpp
+    core/MatrixEngine.cpp
+    core/MatrixEngine.hpp
     ui/MainWindow.cpp
     ui/MainWindow.hpp
     ui/ProgrammerWidget.cpp
     ui/ProgrammerWidget.hpp
+    ui/MatrixWidget.cpp
+    ui/MatrixWidget.hpp
     ui/main.cpp
 )
 

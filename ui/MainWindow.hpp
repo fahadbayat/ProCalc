@@ -3,6 +3,7 @@
 #include <QStringList>
 #include "core/Engine.hpp"
 
+class MatrixWidget;
 class ProgrammerWidget;
 class QEvent;
 class QLabel;
@@ -45,6 +46,7 @@ private:
 
     QStackedWidget* modeStack_ = nullptr;
     ProgrammerWidget* programmerWidget_ = nullptr;
+    MatrixWidget* matrixWidget_ = nullptr;
 
     QLineEdit* input_ = nullptr;
     QLabel* exprPreview_ = nullptr;

@@ -1,4 +1,5 @@
 #include "MainWindow.hpp"
+#include "ui/MatrixWidget.hpp"
 #include "ui/ProgrammerWidget.hpp"
 #include <QButtonGroup>
 #include <QClipboard>
@@ -26,9 +27,9 @@
 #include <vector>
 
 MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
-    setWindowTitle("ProCalc v0.4.0");
-    resize(880, 620);
-    setMinimumSize(720, 520);
+    setWindowTitle("ProCalc v0.5.0");
+    resize(960, 660);
+    setMinimumSize(760, 540);
 
     auto* central = new QWidget(this);
     auto* outerLayout = new QVBoxLayout(central);
@@ -47,19 +48,25 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     auto* sciModeBtn = makeButton("Scientific", "modeTab");
     sciModeBtn->setCheckable(true);
     sciModeBtn->setChecked(true);
-    sciModeBtn->setFixedWidth(116);
+    sciModeBtn->setFixedWidth(108);
 
     auto* progModeBtn = makeButton("Programmer", "modeTab");
     progModeBtn->setCheckable(true);
-    progModeBtn->setFixedWidth(116);
+    progModeBtn->setFixedWidth(108);
+
+    auto* matrixModeBtn = makeButton("Matrix", "modeTab");
+    matrixModeBtn->setCheckable(true);
+    matrixModeBtn->setFixedWidth(108);
 
     modeGroup->addButton(sciModeBtn);
     modeGroup->addButton(progModeBtn);
+    modeGroup->addButton(matrixModeBtn);
 
     modeBar->addWidget(appTitle);
     modeBar->addSpacing(12);
     modeBar->addWidget(sciModeBtn);
     modeBar->addWidget(progModeBtn);
+    modeBar->addWidget(matrixModeBtn);
     modeBar->addStretch(1);
 
     modeStack_ = new QStackedWidget(central);
@@ -205,12 +212,14 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     sciPage->addWidget(sidePanel);
     sciPage->setStretchFactor(0, 3);
     sciPage->setStretchFactor(1, 2);
-    sciPage->setSizes({540, 260});
+    sciPage->setSizes({620, 260});
 
     programmerWidget_ = new ProgrammerWidget(modeStack_);
+    matrixWidget_ = new MatrixWidget(modeStack_);
 
     modeStack_->addWidget(sciPage);
     modeStack_->addWidget(programmerWidget_);
+    modeStack_->addWidget(matrixWidget_);
 
     outerLayout->addLayout(modeBar);
     outerLayout->addWidget(modeStack_, 1);
@@ -224,6 +233,9 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     connect(progModeBtn, &QPushButton::clicked, this, [this]() {
         modeStack_->setCurrentIndex(1);
         programmerWidget_->focusInput();
+    });
+    connect(matrixModeBtn, &QPushButton::clicked, this, [this]() {
+        modeStack_->setCurrentIndex(2);
     });
 
     connect(input_, &QLineEdit::returnPressed, this, &MainWindow::onCalculate);
@@ -466,11 +478,11 @@ void MainWindow::applyTheme() {
             font-weight: 700;
             background: transparent;
         }
-        #panelTitle {
+        #panelTitle, #sectionTitle {
             color: #cbd5e1;
             font-size: 13px;
             font-weight: 600;
-            padding: 4px 2px;
+            padding: 2px;
             background: transparent;
         }
         #displayCard, #baseCard {
@@ -524,6 +536,47 @@ void MainWindow::applyTheme() {
         }
         #exprInput:focus {
             border-color: #3b82f6;
+        }
+        QSpinBox {
+            background-color: #11151d;
+            color: #f8fafc;
+            border: 1px solid #323a4d;
+            border-radius: 6px;
+            padding: 3px 6px;
+            font-family: "Cascadia Mono", "Consolas", monospace;
+            font-size: 12px;
+        }
+        QSpinBox:focus {
+            border-color: #3b82f6;
+        }
+        QTableWidget {
+            background-color: #11151d;
+            color: #f8fafc;
+            gridline-color: #2b3242;
+            border: 1px solid #2b3242;
+            border-radius: 6px;
+            font-family: "Cascadia Mono", "Consolas", monospace;
+            font-size: 12px;
+            selection-background-color: #2a3a57;
+            selection-color: #f8fafc;
+        }
+        QTableWidget QLineEdit {
+            background-color: #1b202b;
+            color: #f8fafc;
+            border: 1px solid #3b82f6;
+            padding: 0px 2px;
+        }
+        QHeaderView::section {
+            background-color: #181d27;
+            color: #94a3b8;
+            border: 1px solid #2b3242;
+            font-size: 11px;
+            font-weight: 600;
+            padding: 2px;
+        }
+        QTableCornerButton::section {
+            background-color: #181d27;
+            border: 1px solid #2b3242;
         }
         QPushButton {
             border-radius: 8px;
@@ -638,7 +691,7 @@ void MainWindow::applyTheme() {
         QPushButton[role="equals"] {
             background-color: #3b82f6;
             color: #ffffff;
-            font-size: 17px;
+            font-size: 14px;
         }
         QPushButton[role="equals"]:hover {
             background-color: #2563eb;
