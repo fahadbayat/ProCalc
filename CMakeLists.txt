@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(procalc VERSION 1.0.0 LANGUAGES CXX)
+project(procalc VERSION 1.0.1 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -39,9 +39,14 @@ if(PROCALC_BUILD_GUI)
         ui/UnitConverterWidget.cpp
         ui/UnitConverterWidget.hpp
         ui/main.cpp
+        resources/resources.qrc
     )
 
-    set_target_properties(procalc PROPERTIES AUTOMOC ON)
+    if(WIN32)
+        target_sources(procalc PRIVATE resources/procalc.rc)
+    endif()
+
+    set_target_properties(procalc PROPERTIES AUTOMOC ON AUTORCC ON)
     target_include_directories(procalc PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
     target_link_libraries(procalc PRIVATE procalc_core Qt6::Widgets)
 endif()

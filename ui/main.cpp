@@ -1,4 +1,5 @@
 #include <QApplication>
+#include <QIcon>
 #include "ui/MainWindow.hpp"
 
 int main(int argc, char* argv[]) {
@@ -6,7 +7,8 @@ int main(int argc, char* argv[]) {
     app.setStyle("Fusion");
     app.setOrganizationName("ProCalc");
     app.setApplicationName("ProCalc");
-    app.setApplicationVersion("1.0.0");
+    app.setApplicationVersion("1.0.1");
+    app.setWindowIcon(QIcon(":/icons/procalc.png"));
     MainWindow window;
     window.show();
     return app.exec();
