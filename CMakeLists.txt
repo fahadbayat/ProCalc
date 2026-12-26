@@ -1,0 +1,19 @@
+cmake_minimum_required(VERSION 3.16)
+project(procalc VERSION 0.1.0 LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_AUTOMOC ON)
+
+find_package(Qt6 REQUIRED COMPONENTS Widgets)
+
+add_executable(procalc
+    core/Engine.cpp
+    core/Engine.hpp
+    ui/MainWindow.cpp
+    ui/MainWindow.hpp
+    ui/main.cpp
+)
+
+target_include_directories(procalc PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(procalc PRIVATE Qt6::Widgets)
