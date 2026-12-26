@@ -1,21 +1,30 @@
 #pragma once
-#include <QMainWindow>
-#include "core/Engine.hpp"
+#include <string>
+#include <unordered_map>
 
-class QLineEdit;
-class QLabel;
+namespace procalc {
 
-class MainWindow : public QMainWindow {
-    Q_OBJECT
+enum class AngleMode {
+    Deg,
+    Rad
+};
 
+class Engine {
 public:
-    explicit MainWindow(QWidget* parent = nullptr);
+    Engine() = default;
 
-private slots:
-    void onCalculate();
+    double evaluate(const std::string& expr);
+
+    void setAngleMode(AngleMode mode);
+    AngleMode angleMode() const;
+
+    double lastResult() const;
+    void clearVariables();
 
 private:
-    QLineEdit* input_ = nullptr;
-    QLabel* result_ = nullptr;
-    procalc::Engine engine_;
+    AngleMode angleMode_ = AngleMode::Deg;
+    double lastResult_ = 0.0;
+    std::unordered_map<std::string, double> vars_;
 };
+
+}
