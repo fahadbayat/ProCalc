@@ -47,11 +47,33 @@ jobs:
           New-Item -ItemType Directory -Force -Path dist | Out-Null
           Copy-Item build-gui/Release/procalc.exe dist/
           windeployqt --release --no-translations dist/procalc.exe
-      - name: Upload Windows artifact
+          $crtDir = Get-ChildItem "C:\Program Files\Microsoft Visual Studio\*\*\VC\Redist\MSVC\*\x64\Microsoft.VC14*.CRT" -Directory -ErrorAction SilentlyContinue | Sort-Object FullName -Descending | Select-Object -First 1
+          if ($crtDir) {
+            Copy-Item "$($crtDir.FullName)\*.dll" dist/ -Force
+          }
+      - name: Build Windows installer
+        shell: pwsh
+        run: |
+          $iscc = (Get-Command iscc -ErrorAction SilentlyContinue).Source
+          if (-not $iscc) {
+            $candidate = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+            if (-not (Test-Path $candidate)) {
+              choco install innosetup -y --no-progress
+            }
+            $iscc = $candidate
+          }
+          $ver = if ($env:GITHUB_REF_NAME -match '^v(.+)$') { $matches[1] } else { "1.0.2" }
+          & $iscc "/DMyAppVersion=$ver" installer/procalc.iss
+      - name: Upload Windows portable artifact
         uses: actions/upload-artifact@v4
         with:
           name: ProCalc-Windows-x64
           path: dist/
+      - name: Upload Windows installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ProCalc-Windows-Setup
+          path: installer/output/*.exe
 
   release:
     needs: build-windows-gui
@@ -60,17 +82,24 @@ jobs:
     permissions:
       contents: write
     steps:
-      - name: Download Windows artifact
+      - name: Download Windows portable artifact
         uses: actions/download-artifact@v4
         with:
           name: ProCalc-Windows-x64
           path: dist
-      - name: Archive Windows release
+      - name: Download Windows installer artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: ProCalc-Windows-Setup
+          path: setup
+      - name: Archive Windows portable release
         run: |
           cd dist
           zip -r ../ProCalc-Windows-x64.zip .
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          files: ProCalc-Windows-x64.zip
+          files: |
+            setup/*.exe
+            ProCalc-Windows-x64.zip
           generate_release_notes: true
