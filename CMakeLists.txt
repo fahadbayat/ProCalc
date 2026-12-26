@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(procalc VERSION 0.7.0 LANGUAGES CXX)
+project(procalc VERSION 0.8.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -16,6 +16,8 @@ add_executable(procalc
     core/MatrixEngine.hpp
     core/ComplexEngine.cpp
     core/ComplexEngine.hpp
+    core/UnitConverter.cpp
+    core/UnitConverter.hpp
     ui/MainWindow.cpp
     ui/MainWindow.hpp
     ui/ProgrammerWidget.cpp
@@ -26,6 +28,8 @@ add_executable(procalc
     ui/ComplexWidget.hpp
     ui/GraphWidget.cpp
     ui/GraphWidget.hpp
+    ui/UnitConverterWidget.cpp
+    ui/UnitConverterWidget.hpp
     ui/main.cpp
 )
 

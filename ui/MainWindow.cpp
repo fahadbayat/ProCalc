@@ -3,6 +3,7 @@
 #include "ui/GraphWidget.hpp"
 #include "ui/MatrixWidget.hpp"
 #include "ui/ProgrammerWidget.hpp"
+#include "ui/UnitConverterWidget.hpp"
 #include <QButtonGroup>
 #include <QClipboard>
 #include <QEvent>
@@ -29,9 +30,9 @@
 #include <vector>
 
 MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
-    setWindowTitle("ProCalc v0.7.0");
-    resize(1020, 700);
-    setMinimumSize(820, 580);
+    setWindowTitle("ProCalc v0.8.0");
+    resize(1080, 720);
+    setMinimumSize(860, 580);
 
     auto* central = new QWidget(this);
     auto* outerLayout = new QVBoxLayout(central);
@@ -50,29 +51,34 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     auto* sciModeBtn = makeButton("Scientific", "modeTab");
     sciModeBtn->setCheckable(true);
     sciModeBtn->setChecked(true);
-    sciModeBtn->setFixedWidth(98);
+    sciModeBtn->setFixedWidth(92);
 
     auto* progModeBtn = makeButton("Programmer", "modeTab");
     progModeBtn->setCheckable(true);
-    progModeBtn->setFixedWidth(98);
+    progModeBtn->setFixedWidth(92);
 
     auto* matrixModeBtn = makeButton("Matrix", "modeTab");
     matrixModeBtn->setCheckable(true);
-    matrixModeBtn->setFixedWidth(98);
+    matrixModeBtn->setFixedWidth(92);
 
     auto* complexModeBtn = makeButton("Complex", "modeTab");
     complexModeBtn->setCheckable(true);
-    complexModeBtn->setFixedWidth(98);
+    complexModeBtn->setFixedWidth(92);
 
     auto* graphModeBtn = makeButton("Graph", "modeTab");
     graphModeBtn->setCheckable(true);
-    graphModeBtn->setFixedWidth(98);
+    graphModeBtn->setFixedWidth(92);
+
+    auto* unitsModeBtn = makeButton("Units", "modeTab");
+    unitsModeBtn->setCheckable(true);
+    unitsModeBtn->setFixedWidth(92);
 
     modeGroup->addButton(sciModeBtn);
     modeGroup->addButton(progModeBtn);
     modeGroup->addButton(matrixModeBtn);
     modeGroup->addButton(complexModeBtn);
     modeGroup->addButton(graphModeBtn);
+    modeGroup->addButton(unitsModeBtn);
 
     modeBar->addWidget(appTitle);
     modeBar->addSpacing(12);
@@ -81,6 +87,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     modeBar->addWidget(matrixModeBtn);
     modeBar->addWidget(complexModeBtn);
     modeBar->addWidget(graphModeBtn);
+    modeBar->addWidget(unitsModeBtn);
     modeBar->addStretch(1);
 
     modeStack_ = new QStackedWidget(central);
@@ -226,18 +233,20 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     sciPage->addWidget(sidePanel);
     sciPage->setStretchFactor(0, 3);
     sciPage->setStretchFactor(1, 2);
-    sciPage->setSizes({680, 280});
+    sciPage->setSizes({720, 290});
 
     programmerWidget_ = new ProgrammerWidget(modeStack_);
     matrixWidget_ = new MatrixWidget(modeStack_);
     complexWidget_ = new ComplexWidget(modeStack_);
     graphWidget_ = new GraphWidget(modeStack_);
+    unitConverterWidget_ = new UnitConverterWidget(modeStack_);
 
     modeStack_->addWidget(sciPage);
     modeStack_->addWidget(programmerWidget_);
     modeStack_->addWidget(matrixWidget_);
     modeStack_->addWidget(complexWidget_);
     modeStack_->addWidget(graphWidget_);
+    modeStack_->addWidget(unitConverterWidget_);
 
     outerLayout->addLayout(modeBar);
     outerLayout->addWidget(modeStack_, 1);
@@ -262,6 +271,10 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     connect(graphModeBtn, &QPushButton::clicked, this, [this]() {
         modeStack_->setCurrentIndex(4);
         graphWidget_->focusInput();
+    });
+    connect(unitsModeBtn, &QPushButton::clicked, this, [this]() {
+        modeStack_->setCurrentIndex(5);
+        unitConverterWidget_->focusInput();
     });
 
     connect(input_, &QLineEdit::returnPressed, this, &MainWindow::onCalculate);
@@ -573,6 +586,33 @@ void MainWindow::applyTheme() {
         }
         #exprInput:focus {
             border-color: #3b82f6;
+        }
+        QComboBox {
+            background-color: #11151d;
+            color: #f8fafc;
+            border: 1px solid #323a4d;
+            border-radius: 8px;
+            padding: 6px 10px;
+            font-size: 12px;
+            min-height: 22px;
+        }
+        QComboBox:hover {
+            border-color: #475569;
+        }
+        QComboBox:focus {
+            border-color: #3b82f6;
+        }
+        QComboBox::drop-down {
+            border: none;
+            width: 24px;
+        }
+        QComboBox QAbstractItemView {
+            background-color: #1b202b;
+            color: #f8fafc;
+            border: 1px solid #2b3242;
+            selection-background-color: #2a3a57;
+            selection-color: #f8fafc;
+            outline: 0;
         }
         QCheckBox {
             color: #e2e8f0;

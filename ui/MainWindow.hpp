@@ -7,6 +7,7 @@ class ComplexWidget;
 class GraphWidget;
 class MatrixWidget;
 class ProgrammerWidget;
+class UnitConverterWidget;
 class QEvent;
 class QLabel;
 class QLineEdit;
@@ -51,6 +52,7 @@ private:
     MatrixWidget* matrixWidget_ = nullptr;
     ComplexWidget* complexWidget_ = nullptr;
     GraphWidget* graphWidget_ = nullptr;
+    UnitConverterWidget* unitConverterWidget_ = nullptr;
 
     QLineEdit* input_ = nullptr;
     QLabel* exprPreview_ = nullptr;
