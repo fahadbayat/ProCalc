@@ -1,0 +1,54 @@
+name: ProCalc CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+
+jobs:
+  unit-tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure core and tests
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DPROCALC_BUILD_GUI=OFF -DPROCALC_BUILD_TESTS=ON
+      - name: Build tests
+        run: cmake --build build --config Release
+      - name: Run CTest
+        run: ctest --test-dir build -C Release --output-on-failure
+
+  build-windows-gui:
+    needs: unit-tests
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Qt6
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: "6.8.*"
+          host: "windows"
+          target: "desktop"
+          arch: "win64_msvc2022_64"
+      - name: Configure GUI and tests
+        run: cmake -S . -B build-gui -DCMAKE_BUILD_TYPE=Release -DPROCALC_BUILD_GUI=ON -DPROCALC_BUILD_TESTS=ON
+      - name: Build GUI and tests
+        run: cmake --build build-gui --config Release
+      - name: Run CTest
+        run: ctest --test-dir build-gui -C Release --output-on-failure
+      - name: Package Windows executable
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item build-gui/Release/procalc.exe dist/
+          windeployqt --release --no-translations dist/procalc.exe
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ProCalc-Windows-x64
+          path: dist/

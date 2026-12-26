@@ -30,7 +30,7 @@
 #include <vector>
 
 MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
-    setWindowTitle("ProCalc v0.8.0");
+    setWindowTitle("ProCalc v0.9.0");
     resize(1080, 720);
     setMinimumSize(860, 580);
 

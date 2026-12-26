@@ -46,6 +46,12 @@ double cleanSmall(double v) {
     return (std::abs(v) < 1e-12) ? 0.0 : v;
 }
 
+Complex cleanSignedZero(const Complex& z) {
+    const double re = (z.real() == 0.0) ? 0.0 : z.real();
+    const double im = (z.imag() == 0.0) ? 0.0 : z.imag();
+    return {re, im};
+}
+
 double exactSinDeg(double deg) {
     if (std::fmod(deg, 180.0) == 0.0) {
         return 0.0;
@@ -251,7 +257,11 @@ private:
         throw std::invalid_argument("Unknown identifier: " + name);
     }
 
-    Complex callFunction(const std::string& name, const std::vector<Complex>& args) const {
+    Complex callFunction(const std::string& name, std::vector<Complex> args) const {
+        for (Complex& z : args) {
+            z = cleanSignedZero(z);
+        }
+
         if (name == "real" || name == "re") {
             requireArgs(name, args, 1);
             return {args[0].real(), 0.0};
@@ -381,7 +391,7 @@ private:
             }
             throw std::invalid_argument("Zero cannot be raised to this power");
         }
-        return std::pow(base, exp);
+        return std::pow(cleanSignedZero(base), cleanSignedZero(exp));
     }
 
     Complex parseExpr() {
@@ -424,7 +434,7 @@ private:
         }
         if (peek().type == TokenType::Minus) {
             consume();
-            return -parseUnary();
+            return cleanSignedZero(-parseUnary());
         }
         return parsePower();
     }
@@ -521,9 +531,7 @@ Complex ComplexEngine::evaluate(const std::string& expr) {
         throw std::runtime_error("Math error (undefined or infinite result)");
     }
 
-    double re = (res.value.real() == 0.0) ? 0.0 : res.value.real();
-    double im = (res.value.imag() == 0.0) ? 0.0 : res.value.imag();
-    res.value = {re, im};
+    res.value = cleanSignedZero(res.value);
 
     lastResult_ = res.value;
     if (!res.assignedVar.empty()) {
