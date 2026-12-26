@@ -20,6 +20,7 @@ public:
 
     double lastResult() const;
     void clearVariables();
+    const std::unordered_map<std::string, double>& variables() const { return vars_; }
 
 private:
     AngleMode angleMode_ = AngleMode::Deg;

@@ -1,54 +1,231 @@
 #include "MainWindow.hpp"
+#include <QClipboard>
+#include <QEvent>
 #include <QFont>
+#include <QGridLayout>
+#include <QGuiApplication>
 #include <QHBoxLayout>
+#include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
+#include <QListWidget>
 #include <QPushButton>
+#include <QSizePolicy>
+#include <QSplitter>
+#include <QStyle>
+#include <QTabWidget>
+#include <QTimer>
 #include <QVBoxLayout>
 #include <QWidget>
+#include <algorithm>
 #include <exception>
+#include <utility>
+#include <vector>
 
 MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
-    setWindowTitle("ProCalc v0.2.0");
-    resize(520, 210);
+    setWindowTitle("ProCalc v0.3.0");
+    resize(820, 560);
+    setMinimumSize(680, 480);
 
     auto* central = new QWidget(this);
-    auto* mainLayout = new QVBoxLayout(central);
+    auto* rootLayout = new QHBoxLayout(central);
+    rootLayout->setContentsMargins(14, 14, 14, 14);
 
-    auto* topRow = new QHBoxLayout();
-    input_ = new QLineEdit(central);
-    input_->setPlaceholderText("Example: sin(30) + 2(3+4) - 5! / 60   or   x = 12");
+    auto* splitter = new QSplitter(Qt::Horizontal, central);
+    rootLayout->addWidget(splitter);
 
-    modeButton_ = new QPushButton("DEG", central);
+    auto* calcPanel = new QWidget(splitter);
+    calcPanel->setMinimumWidth(420);
+    auto* calcLayout = new QVBoxLayout(calcPanel);
+    calcLayout->setContentsMargins(0, 0, 10, 0);
+    calcLayout->setSpacing(10);
+
+    auto* statusRow = new QHBoxLayout();
+    statusRow->setSpacing(8);
+
+    modeButton_ = makeButton("DEG", "util");
     modeButton_->setCheckable(true);
-    modeButton_->setFixedWidth(70);
+    modeButton_->setFixedWidth(72);
 
-    topRow->addWidget(input_);
-    topRow->addWidget(modeButton_);
+    ansButton_ = makeButton("ANS: 0", "util");
+    copyButton_ = makeButton("Copy", "util");
+    copyButton_->setFixedWidth(78);
 
-    auto* calcButton = new QPushButton("Calculate", central);
+    statusRow->addWidget(modeButton_);
+    statusRow->addWidget(ansButton_, 1);
+    statusRow->addWidget(copyButton_);
 
-    result_ = new QLabel("Result: —", central);
-    QFont resultFont = result_->font();
-    resultFont.setPointSize(14);
-    resultFont.setBold(true);
-    result_->setFont(resultFont);
+    auto* displayCard = new QWidget(calcPanel);
+    displayCard->setObjectName("displayCard");
+    auto* displayLayout = new QVBoxLayout(displayCard);
+    displayLayout->setContentsMargins(14, 12, 14, 12);
+    displayLayout->setSpacing(4);
 
-    auto* hint = new QLabel("Constants: pi, e, tau, ans | Functions: sin, cos, tan, sqrt, ln, log, log2, abs, pow, hypot, min, max", central);
-    hint->setWordWrap(true);
+    exprPreview_ = new QLabel(displayCard);
+    exprPreview_->setObjectName("exprPreview");
+    exprPreview_->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    exprPreview_->setTextInteractionFlags(Qt::TextSelectableByMouse);
 
-    mainLayout->addLayout(topRow);
-    mainLayout->addWidget(calcButton);
-    mainLayout->addWidget(result_);
-    mainLayout->addWidget(hint);
+    result_ = new QLabel("0", displayCard);
+    result_->setObjectName("resultLabel");
+    result_->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    result_->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    result_->setWordWrap(true);
+
+    input_ = new QLineEdit(displayCard);
+    input_->setObjectName("exprInput");
+    input_->setPlaceholderText("Enter expression (e.g. sin(30) + 2(3+4) or x = 12)");
+    input_->installEventFilter(this);
+
+    displayLayout->addWidget(exprPreview_);
+    displayLayout->addWidget(result_);
+    displayLayout->addSpacing(4);
+    displayLayout->addWidget(input_);
+
+    auto* grid = new QGridLayout();
+    grid->setSpacing(6);
+
+    struct KeySpec {
+        const char* label;
+        const char* role;
+        const char* value;
+        bool isFunc;
+    };
+
+    const KeySpec keys[9][5] = {
+        {{"sin", "sci", "sin", true}, {"cos", "sci", "cos", true}, {"tan", "sci", "tan", true}, {"(", "sci", "(", false}, {")", "sci", ")", false}},
+        {{"asin", "sci", "asin", true}, {"acos", "sci", "acos", true}, {"atan", "sci", "atan", true}, {"sqrt", "sci", "sqrt", true}, {"cbrt", "sci", "cbrt", true}},
+        {{"ln", "sci", "ln", true}, {"log", "sci", "log", true}, {"log2", "sci", "log2", true}, {"exp", "sci", "exp", true}, {"abs", "sci", "abs", true}},
+        {{"pi", "sci", "pi", false}, {"e", "sci", "e", false}, {"tau", "sci", "tau", false}, {"pow", "sci", "pow", true}, {"hypot", "sci", "hypot", true}},
+        {{"x^y", "op", "^", false}, {"CE", "clear", "", false}, {"C", "clear", "", false}, {"<-", "clear", "", false}, {"/", "op", " / ", false}},
+        {{"x!", "op", "!", false}, {"7", "num", "7", false}, {"8", "num", "8", false}, {"9", "num", "9", false}, {"*", "op", " * ", false}},
+        {{"%", "op", " % ", false}, {"4", "num", "4", false}, {"5", "num", "5", false}, {"6", "num", "6", false}, {"-", "op", " - ", false}},
+        {{"x=", "op", "x = ", false}, {"1", "num", "1", false}, {"2", "num", "2", false}, {"3", "num", "3", false}, {"+", "op", " + ", false}},
+        {{",", "sci", ", ", false}, {"+/-", "num", "", false}, {"0", "num", "0", false}, {".", "num", ".", false}, {"=", "equals", "", false}}
+    };
+
+    for (int r = 0; r < 9; ++r) {
+        for (int c = 0; c < 5; ++c) {
+            const KeySpec& spec = keys[r][c];
+            auto* btn = makeButton(spec.label, spec.role);
+            btn->setMinimumHeight(r < 4 ? 36 : 42);
+            grid->addWidget(btn, r, c);
+
+            const QString label = QString::fromLatin1(spec.label);
+            if (label == "=") {
+                connect(btn, &QPushButton::clicked, this, &MainWindow::onCalculate);
+            } else if (label == "C") {
+                connect(btn, &QPushButton::clicked, this, &MainWindow::onClearAll);
+            } else if (label == "CE") {
+                connect(btn, &QPushButton::clicked, this, &MainWindow::onClearInput);
+            } else if (label == "<-") {
+                connect(btn, &QPushButton::clicked, this, &MainWindow::onBackspace);
+            } else if (label == "+/-") {
+                connect(btn, &QPushButton::clicked, this, &MainWindow::onToggleSign);
+            } else if (spec.isFunc) {
+                const QString func = QString::fromLatin1(spec.value);
+                connect(btn, &QPushButton::clicked, this, [this, func]() {
+                    wrapOrInsertFunction(func);
+                });
+            } else {
+                const QString val = QString::fromLatin1(spec.value);
+                connect(btn, &QPushButton::clicked, this, [this, val]() {
+                    insertText(val);
+                });
+            }
+        }
+    }
+
+    calcLayout->addLayout(statusRow);
+    calcLayout->addWidget(displayCard);
+    calcLayout->addLayout(grid, 1);
+
+    auto* sidePanel = new QWidget(splitter);
+    sidePanel->setMinimumWidth(220);
+    auto* sideLayout = new QVBoxLayout(sidePanel);
+    sideLayout->setContentsMargins(6, 0, 0, 0);
+
+    auto* tabs = new QTabWidget(sidePanel);
+
+    auto* historyTab = new QWidget(tabs);
+    auto* historyLayout = new QVBoxLayout(historyTab);
+    historyLayout->setContentsMargins(8, 8, 8, 8);
+    historyLayout->setSpacing(8);
+    historyList_ = new QListWidget(historyTab);
+    auto* clearHistoryBtn = makeButton("Clear History", "util");
+    historyLayout->addWidget(historyList_, 1);
+    historyLayout->addWidget(clearHistoryBtn);
+
+    auto* varsTab = new QWidget(tabs);
+    auto* varsLayout = new QVBoxLayout(varsTab);
+    varsLayout->setContentsMargins(8, 8, 8, 8);
+    varsLayout->setSpacing(8);
+    varsList_ = new QListWidget(varsTab);
+    auto* clearVarsBtn = makeButton("Clear Variables", "util");
+    varsLayout->addWidget(varsList_, 1);
+    varsLayout->addWidget(clearVarsBtn);
+
+    tabs->addTab(historyTab, "History");
+    tabs->addTab(varsTab, "Variables");
+    sideLayout->addWidget(tabs);
+
+    splitter->addWidget(calcPanel);
+    splitter->addWidget(sidePanel);
+    splitter->setStretchFactor(0, 3);
+    splitter->setStretchFactor(1, 2);
+    splitter->setSizes({500, 280});
+
     setCentralWidget(central);
 
-    connect(calcButton, &QPushButton::clicked, this, &MainWindow::onCalculate);
     connect(input_, &QLineEdit::returnPressed, this, &MainWindow::onCalculate);
     connect(modeButton_, &QPushButton::toggled, this, [this](bool isRad) {
         engine_.setAngleMode(isRad ? procalc::AngleMode::Rad : procalc::AngleMode::Deg);
         modeButton_->setText(isRad ? "RAD" : "DEG");
     });
+    connect(ansButton_, &QPushButton::clicked, this, [this]() {
+        insertText("ans");
+    });
+    connect(copyButton_, &QPushButton::clicked, this, &MainWindow::onCopyResult);
+    connect(historyList_, &QListWidget::itemClicked, this, &MainWindow::onHistoryItemClicked);
+    connect(varsList_, &QListWidget::itemClicked, this, &MainWindow::onVariableItemClicked);
+    connect(clearHistoryBtn, &QPushButton::clicked, this, &MainWindow::onClearHistory);
+    connect(clearVarsBtn, &QPushButton::clicked, this, &MainWindow::onClearVariables);
+
+    applyTheme();
+    updateAnsButton();
+    input_->setFocus();
+}
+
+bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
+    if (watched == input_ && event->type() == QEvent::KeyPress) {
+        auto* keyEvent = static_cast<QKeyEvent*>(event);
+        if (keyEvent->key() == Qt::Key_Up) {
+            if (!exprHistory_.isEmpty()) {
+                if (historyIndex_ < static_cast<int>(exprHistory_.size()) - 1) {
+                    ++historyIndex_;
+                }
+                input_->setText(exprHistory_[historyIndex_]);
+                input_->setCursorPosition(static_cast<int>(input_->text().size()));
+            }
+            return true;
+        }
+        if (keyEvent->key() == Qt::Key_Down) {
+            if (historyIndex_ > 0) {
+                --historyIndex_;
+                input_->setText(exprHistory_[historyIndex_]);
+                input_->setCursorPosition(static_cast<int>(input_->text().size()));
+            } else if (historyIndex_ == 0) {
+                historyIndex_ = -1;
+                input_->clear();
+            }
+            return true;
+        }
+        if (keyEvent->key() == Qt::Key_Escape) {
+            onClearInput();
+            return true;
+        }
+    }
+    return QMainWindow::eventFilter(watched, event);
 }
 
 void MainWindow::onCalculate() {
@@ -58,8 +235,326 @@ void MainWindow::onCalculate() {
     }
     try {
         const double value = engine_.evaluate(text.toStdString());
-        result_->setText(QString("Result: %1").arg(value, 0, 'g', 15));
+        const QString valueText = QString::number(value, 'g', 15);
+
+        exprPreview_->setText(QString("%1 =").arg(text));
+        lastResultText_ = valueText;
+        hasResult_ = true;
+        setResultDisplay(valueText, false);
+
+        if (exprHistory_.isEmpty() || exprHistory_.first() != text) {
+            exprHistory_.prepend(text);
+        }
+        historyIndex_ = -1;
+
+        auto* item = new QListWidgetItem(QString("%1 = %2").arg(text, valueText));
+        item->setData(Qt::UserRole, text);
+        item->setData(Qt::UserRole + 1, valueText);
+        historyList_->insertItem(0, item);
+
+        refreshVariables();
+        updateAnsButton();
+        input_->selectAll();
     } catch (const std::exception& e) {
-        result_->setText(QString("Error: %1").arg(e.what()));
+        exprPreview_->setText(text);
+        hasResult_ = false;
+        setResultDisplay(QString::fromUtf8(e.what()), true);
     }
+}
+
+void MainWindow::onHistoryItemClicked(QListWidgetItem* item) {
+    if (!item) {
+        return;
+    }
+    const QString expr = item->data(Qt::UserRole).toString();
+    input_->setText(expr);
+    input_->setFocus();
+    input_->setCursorPosition(static_cast<int>(expr.size()));
+}
+
+void MainWindow::onVariableItemClicked(QListWidgetItem* item) {
+    if (!item) {
+        return;
+    }
+    insertText(item->data(Qt::UserRole).toString());
+}
+
+void MainWindow::onCopyResult() {
+    if (!hasResult_ || lastResultText_.isEmpty()) {
+        return;
+    }
+    QGuiApplication::clipboard()->setText(lastResultText_);
+    copyButton_->setText("Copied");
+    QTimer::singleShot(1200, this, [this]() {
+        copyButton_->setText("Copy");
+    });
+}
+
+void MainWindow::onClearAll() {
+    input_->clear();
+    exprPreview_->clear();
+    lastResultText_.clear();
+    hasResult_ = false;
+    historyIndex_ = -1;
+    setResultDisplay("0", false);
+    input_->setFocus();
+}
+
+void MainWindow::onClearInput() {
+    input_->clear();
+    historyIndex_ = -1;
+    input_->setFocus();
+}
+
+void MainWindow::onBackspace() {
+    input_->backspace();
+    input_->setFocus();
+}
+
+void MainWindow::onToggleSign() {
+    QString text = input_->text().trimmed();
+    if (text.isEmpty()) {
+        input_->setText("-");
+        input_->setFocus();
+        return;
+    }
+    bool ok = false;
+    text.toDouble(&ok);
+    if (ok) {
+        if (text.startsWith('-')) {
+            text.remove(0, 1);
+        } else {
+            text.prepend('-');
+        }
+        input_->setText(text);
+    } else {
+        input_->setText(QString("-(%1)").arg(text));
+    }
+    input_->setFocus();
+}
+
+void MainWindow::onClearHistory() {
+    historyList_->clear();
+    exprHistory_.clear();
+    historyIndex_ = -1;
+    input_->setFocus();
+}
+
+void MainWindow::onClearVariables() {
+    engine_.clearVariables();
+    refreshVariables();
+    updateAnsButton();
+    input_->setFocus();
+}
+
+void MainWindow::insertText(const QString& text) {
+    input_->insert(text);
+    input_->setFocus();
+}
+
+void MainWindow::wrapOrInsertFunction(const QString& funcName) {
+    if (input_->hasSelectedText()) {
+        const QString selected = input_->selectedText();
+        input_->insert(QString("%1(%2)").arg(funcName, selected));
+    } else {
+        const int pos = input_->cursorPosition();
+        input_->insert(QString("%1()").arg(funcName));
+        input_->setCursorPosition(pos + static_cast<int>(funcName.size()) + 1);
+    }
+    input_->setFocus();
+}
+
+void MainWindow::refreshVariables() {
+    varsList_->clear();
+    const auto& vars = engine_.variables();
+    std::vector<std::pair<QString, double>> sorted;
+    sorted.reserve(vars.size());
+    for (const auto& [name, val] : vars) {
+        sorted.emplace_back(QString::fromStdString(name), val);
+    }
+    std::sort(sorted.begin(), sorted.end(), [](const auto& a, const auto& b) {
+        return a.first < b.first;
+    });
+    for (const auto& [name, val] : sorted) {
+        const QString valueText = QString::number(val, 'g', 15);
+        auto* item = new QListWidgetItem(QString("%1 = %2").arg(name, valueText));
+        item->setData(Qt::UserRole, name);
+        item->setData(Qt::UserRole + 1, valueText);
+        varsList_->addItem(item);
+    }
+}
+
+void MainWindow::setResultDisplay(const QString& text, bool isError) {
+    result_->setText(text);
+    result_->setProperty("error", isError);
+    result_->style()->unpolish(result_);
+    result_->style()->polish(result_);
+}
+
+void MainWindow::updateAnsButton() {
+    ansButton_->setText(QString("ANS: %1").arg(QString::number(engine_.lastResult(), 'g', 8)));
+}
+
+QPushButton* MainWindow::makeButton(const QString& label, const QString& role) {
+    auto* btn = new QPushButton(label, this);
+    btn->setProperty("role", role);
+    btn->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    btn->setCursor(Qt::PointingHandCursor);
+    return btn;
+}
+
+void MainWindow::applyTheme() {
+    setStyleSheet(R"(
+        QMainWindow, QWidget {
+            background-color: #14171f;
+            color: #e2e8f0;
+            font-family: "Segoe UI", "Inter", sans-serif;
+            font-size: 13px;
+        }
+        #displayCard {
+            background-color: #1b202b;
+            border: 1px solid #2b3242;
+            border-radius: 10px;
+        }
+        #exprPreview {
+            color: #8b95a7;
+            font-size: 12px;
+            min-height: 18px;
+            background: transparent;
+        }
+        #resultLabel {
+            color: #f8fafc;
+            font-size: 26px;
+            font-weight: 700;
+            min-height: 36px;
+            background: transparent;
+        }
+        #resultLabel[error="true"] {
+            color: #f87171;
+            font-size: 16px;
+            font-weight: 600;
+        }
+        #exprInput {
+            background-color: #11151d;
+            color: #f8fafc;
+            border: 1px solid #323a4d;
+            border-radius: 8px;
+            padding: 10px 12px;
+            font-family: "Cascadia Mono", "Consolas", monospace;
+            font-size: 15px;
+        }
+        #exprInput:focus {
+            border-color: #3b82f6;
+        }
+        QPushButton {
+            border-radius: 8px;
+            border: 1px solid transparent;
+            padding: 6px 10px;
+            font-weight: 600;
+        }
+        QPushButton[role="num"] {
+            background-color: #252b38;
+            color: #f1f5f9;
+            font-size: 15px;
+        }
+        QPushButton[role="num"]:hover {
+            background-color: #323a4c;
+        }
+        QPushButton[role="num"]:pressed {
+            background-color: #1d222d;
+        }
+        QPushButton[role="sci"] {
+            background-color: #1d222e;
+            color: #cbd5e1;
+            border-color: #2a3140;
+            font-size: 12px;
+        }
+        QPushButton[role="sci"]:hover {
+            background-color: #293040;
+        }
+        QPushButton[role="op"] {
+            background-color: #26354d;
+            color: #93c5fd;
+            font-size: 14px;
+        }
+        QPushButton[role="op"]:hover {
+            background-color: #314563;
+        }
+        QPushButton[role="clear"] {
+            background-color: #382329;
+            color: #fca5a5;
+            font-size: 13px;
+        }
+        QPushButton[role="clear"]:hover {
+            background-color: #4a2e36;
+        }
+        QPushButton[role="equals"] {
+            background-color: #3b82f6;
+            color: #ffffff;
+            font-size: 17px;
+        }
+        QPushButton[role="equals"]:hover {
+            background-color: #2563eb;
+        }
+        QPushButton[role="equals"]:pressed {
+            background-color: #1d4ed8;
+        }
+        QPushButton[role="util"] {
+            background-color: #1b202b;
+            color: #cbd5e1;
+            border-color: #2b3242;
+            font-size: 12px;
+            min-height: 30px;
+        }
+        QPushButton[role="util"]:hover {
+            background-color: #272e3d;
+        }
+        QPushButton[role="util"]:checked {
+            background-color: #3b82f6;
+            border-color: #3b82f6;
+            color: #ffffff;
+        }
+        QTabWidget::pane {
+            background-color: #1b202b;
+            border: 1px solid #2b3242;
+            border-radius: 8px;
+        }
+        QTabBar::tab {
+            background-color: #14171f;
+            color: #94a3b8;
+            padding: 7px 14px;
+            border: 1px solid #2b3242;
+            border-bottom: none;
+            border-top-left-radius: 6px;
+            border-top-right-radius: 6px;
+            margin-right: 2px;
+        }
+        QTabBar::tab:selected {
+            background-color: #1b202b;
+            color: #f8fafc;
+        }
+        QListWidget {
+            background-color: #11151d;
+            border: 1px solid #2b3242;
+            border-radius: 6px;
+            padding: 4px;
+            font-family: "Cascadia Mono", "Consolas", monospace;
+            font-size: 12px;
+        }
+        QListWidget::item {
+            padding: 7px 8px;
+            border-radius: 4px;
+        }
+        QListWidget::item:hover {
+            background-color: #222938;
+        }
+        QListWidget::item:selected {
+            background-color: #2a3a57;
+            color: #f8fafc;
+        }
+        QSplitter::handle {
+            background-color: #232936;
+            width: 2px;
+        }
+    )");
 }
