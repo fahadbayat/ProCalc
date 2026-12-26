@@ -1,4 +1,5 @@
 #include "MainWindow.hpp"
+#include "ui/ComplexWidget.hpp"
 #include "ui/MatrixWidget.hpp"
 #include "ui/ProgrammerWidget.hpp"
 #include <QButtonGroup>
@@ -27,9 +28,9 @@
 #include <vector>
 
 MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
-    setWindowTitle("ProCalc v0.5.0");
-    resize(960, 660);
-    setMinimumSize(760, 540);
+    setWindowTitle("ProCalc v0.6.0");
+    resize(980, 680);
+    setMinimumSize(780, 560);
 
     auto* central = new QWidget(this);
     auto* outerLayout = new QVBoxLayout(central);
@@ -48,25 +49,31 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     auto* sciModeBtn = makeButton("Scientific", "modeTab");
     sciModeBtn->setCheckable(true);
     sciModeBtn->setChecked(true);
-    sciModeBtn->setFixedWidth(108);
+    sciModeBtn->setFixedWidth(104);
 
     auto* progModeBtn = makeButton("Programmer", "modeTab");
     progModeBtn->setCheckable(true);
-    progModeBtn->setFixedWidth(108);
+    progModeBtn->setFixedWidth(104);
 
     auto* matrixModeBtn = makeButton("Matrix", "modeTab");
     matrixModeBtn->setCheckable(true);
-    matrixModeBtn->setFixedWidth(108);
+    matrixModeBtn->setFixedWidth(104);
+
+    auto* complexModeBtn = makeButton("Complex", "modeTab");
+    complexModeBtn->setCheckable(true);
+    complexModeBtn->setFixedWidth(104);
 
     modeGroup->addButton(sciModeBtn);
     modeGroup->addButton(progModeBtn);
     modeGroup->addButton(matrixModeBtn);
+    modeGroup->addButton(complexModeBtn);
 
     modeBar->addWidget(appTitle);
     modeBar->addSpacing(12);
     modeBar->addWidget(sciModeBtn);
     modeBar->addWidget(progModeBtn);
     modeBar->addWidget(matrixModeBtn);
+    modeBar->addWidget(complexModeBtn);
     modeBar->addStretch(1);
 
     modeStack_ = new QStackedWidget(central);
@@ -212,14 +219,16 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     sciPage->addWidget(sidePanel);
     sciPage->setStretchFactor(0, 3);
     sciPage->setStretchFactor(1, 2);
-    sciPage->setSizes({620, 260});
+    sciPage->setSizes({640, 260});
 
     programmerWidget_ = new ProgrammerWidget(modeStack_);
     matrixWidget_ = new MatrixWidget(modeStack_);
+    complexWidget_ = new ComplexWidget(modeStack_);
 
     modeStack_->addWidget(sciPage);
     modeStack_->addWidget(programmerWidget_);
     modeStack_->addWidget(matrixWidget_);
+    modeStack_->addWidget(complexWidget_);
 
     outerLayout->addLayout(modeBar);
     outerLayout->addWidget(modeStack_, 1);
@@ -236,6 +245,10 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     });
     connect(matrixModeBtn, &QPushButton::clicked, this, [this]() {
         modeStack_->setCurrentIndex(2);
+    });
+    connect(complexModeBtn, &QPushButton::clicked, this, [this]() {
+        modeStack_->setCurrentIndex(3);
+        complexWidget_->focusInput();
     });
 
     connect(input_, &QLineEdit::returnPressed, this, &MainWindow::onCalculate);
